@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Actor Portfolio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#F3EFE7;font-family:Georgia,serif}
+header{position:fixed;top:0;left:0;right:0;z-index:9;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;background:#111318ee}
+b.logo{color:#C5A46D;letter-spacing:2px}nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+nav a{color:#F3EFE7;text-decoration:none;cursor:pointer}
+.btn{background:#C5A46D;color:#111318;padding:12px 22px;border:0;border-radius:999px;font-weight:700;cursor:pointer}
+.btn2{background:transparent;color:#C5A46D;border:1px solid #C5A46D;padding:11px 20px;border-radius:999px;cursor:pointer}
+input,textarea,select{width:100%;padding:12px;margin:6px 0;background:#1B1D23;color:#F3EFE7;border:1px solid #C5A46D55;border-radius:8px;font-size:16px}
+main{padding-top:78px}section{padding:28px;max-width:1100px;margin:auto}
+.hero{min-height:92vh;max-width:none;display:flex;flex-direction:column;justify-content:center;background:#1B1D23;background-size:cover;background-position:center}
+h1{font-size:clamp(42px,9vw,92px);margin:0}.gold{color:#C5A46D}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.grid img{width:100%;height:280px;object-fit:cover;border-radius:12px}
+.card{background:#1B1D23;padding:20px;border-radius:16px;margin:18px 0}
+iframe,video{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}
+.hidden{display:none}.err{color:#ff8a8a}
+</style></head><body>
+<!--
+====================================================
+ ONLY 2 LINES TO CHANGE BELOW (search: PASTE)
+ 1) PASTE_SUPABASE_URL   2) PASTE_SUPABASE_ANON_KEY
+ Get them: supabase.com > your project > Settings > API
+ Admin password is set in Supabase > Authentication > Users
+ email: admin@portfolio.local   password: Sanjay123
+====================================================
+-->
+<header><b class="logo" id="logo">ACTOR</b><nav>
+<a onclick="show('home')">Home</a><a onclick="show('about')">About</a><a onclick="show('gallery')">Gallery</a>
+<a onclick="show('films')">Films</a><a onclick="show('contact')">Contact</a>
+<button class="btn2" style="padding:7px 13px" onclick="lang=lang=='en'?'ta':'en';render()">EN | தமிழ்</button>
+<button class="btn" style="padding:9px 16px" onclick="show(user?'admin':'login')">🔒 Admin Login</button>
+</nav></header>
+<main id="app"></main>
+<script>
+const SUPABASE_URL="PASTE_SUPABASE_URL";
+const SUPABASE_KEY="PASTE_SUPABASE_ANON_KEY";
+const ADMIN_EMAIL="admin@portfolio.local";
+let db=null,user=null,lang='en',view='home',p={},photos=[],films=[],msgs=[];
+const $=id=>document.getElementById(id), esc=s=>(s||'').toString().replace(/</g,'&lt;');
+const yt=u=>{let m=(u||'').match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:null};
+function show(v){view=v;render();scrollTo(0,0)}
+async function load(){
+ if(SUPABASE_URL.includes('PASTE')){render();return}
+ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ let a=await db.from('profile').select('*').eq('id',1).single(); if(a.data)p=a.data;
+ photos=(await db.from('photos').select('*').order('sort')).data||[];
+ films=(await db.from('films').select('*').order('sort')).data||[];
+ let s=await db.auth.getSession(); user=s.data.session?.user||null;
+ if(user) msgs=(await db.from('contact_messages').select('*').order('created_at',{ascending:false})).data||[];
+ $('logo').textContent=(p.name||'ACTOR').toUpperCase(); document.title=p.name||'Actor Portfolio'; render();
+}
+function filmHTML(f){let id=yt(f.youtube_url);return `<article class="card">${f.poster_url?`<img src="${f.poster_url}" style="width:100%;max-height:380px;object-fit:cover;border-radius:12px">`:''}
+<h3>${esc(lang=='en'?f.title_en:(f.title_ta||f.title_en))} ${f.year?'('+esc(f.year)+')':''}</h3>
+${f.character_name?`<p>Character: ${esc(f.character_name)}</p>`:''}<p>${esc(lang=='en'?f.description_en:f.description_ta)}</p>
+${id?`<iframe src="https://www.youtube.com/embed/${id}" allowfullscreen></iframe>`:''}
+${f.video_url?`<video src="${f.video_url}" controls></video>`:''}</article>`}
+function grid(list){return `<div class="grid">${list.map(ph=>`<figure style="margin:0"><img src="${ph.url}"><figcaption class="gold">${esc(ph.category)}</figcaption></figure>`).join('')}</div>`}
+function render(){
+ let el=$('app');
+ if(SUPABASE_URL.includes('PASTE')){el.innerHTML=`<section><h1 style="font-size:38px">⚙️ One-time setup</h1>
+ <p>Open this file in Notepad. Find <b class="gold">PASTE_SUPABASE_URL</b> and <b class="gold">PASTE_SUPABASE_ANON_KEY</b> and paste your Supabase values there. Save. Done.</p>
+ <p>Don't have Supabase yet? Ask Meta AI: "start step 1" — it will guide you.</p></section>`;return}
+ if(view=='home'){let f=films.find(x=>x.featured);el.innerHTML=`
+  <section class="hero" style="${p.hero_url?`background-image:linear-gradient(#11131899,#111318),url(${p.hero_url})`:''}">
+  <h1>${esc(p.name||'Actor Name')}</h1><p class="gold" style="letter-spacing:3px">${esc(p.tagline||'Actor | Performer | Artist')}</p>
+  <p style="max-width:620px">${esc(lang=='en'?p.bio_en:p.bio_ta)}</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn" onclick="show('films')">Explore My Work</button>
+  <button class="btn2" onclick="show('gallery')">View Gallery</button>
+  ${p.instagram?`<a class="gold" href="${p.instagram}" target="_blank">Instagram ↗</a>`:''}
+  ${p.youtube?`<a class="gold" href="${p.youtube}" target="_blank">YouTube ↗</a>`:''}</div></section>
+  <section><h2>Featured Film</h2>${f?filmHTML(f):'<p>Featured film coming soon.</p>'}
+  <h2>Selected Photographs</h2>${grid(photos.slice(0,6))}</section>`}
+ if(view=='about')el.innerHTML=`<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px">
+  ${p.about_url?`<img src="${p.about_url}" style="width:100%;border-radius:16px">`:''}<div><h1 style="font-size:52px">${esc(p.name)}</h1>
+  <p>${esc(lang=='en'?p.bio_en:p.bio_ta)}</p>
+  ${[['Height',p.height],['Languages',p.languages],['Native Place',p.native_place],['Experience',p.experience],['Training',p.training],['Skills',p.skills]].filter(x=>x[1]).map(x=>`<p><b class="gold">${x[0]}:</b> ${esc(x[1])}</p>`).join('')}</div></section>`;
+ if(view=='gallery')el.innerHTML=`<section><h1 style="font-size:52px">Gallery</h1>${photos.length?grid(photos):'<p>Photos coming soon.</p>'}</section>`;
+ if(view=='films')el.innerHTML=`<section><h1 style="font-size:52px">Films</h1>${films.length?films.map(filmHTML).join(''):'<p>Films coming soon.</p>'}</section>`;
+ if(view=='contact')el.innerHTML=`<section style="max-width:640px"><h1 style="font-size:52px">Contact</h1>
+  ${p.email?`<p>✉ ${esc(p.email)}</p>`:''}${p.show_phone&&p.phone?`<p>☎ ${esc(p.phone)}</p>`:''}
+  ${p.instagram?`<p><a class="gold" href="${p.instagram}" target="_blank">Instagram ↗</a></p>`:''}
+  ${p.youtube?`<p><a class="gold" href="${p.youtube}" target="_blank">YouTube ↗</a></p>`:''}
+  ${p.resume_url?`<p><a class="gold" href="${p.resume_url}" target="_blank">Download Acting Resume</a></p>`:''}
+  <form onsubmit="sendMsg(event)"><input id="c_name" required placeholder="Your name"><input id="c_email" type="email" required placeholder="Your email">
+  <input id="c_subject" required placeholder="Subject"><textarea id="c_message" required rows="5" placeholder="Message"></textarea>
+  <button class="btn">Send</button></form></section>`;
+ if(view=='login')el.innerHTML=`<section style="max-width:400px"><form class="card" onsubmit="login(event)"><h2>🔒 Admin Login</h2>
+  <input id="pw" type="password" required placeholder="Password"><p class="err" id="err"></p>
+  <button class="btn" style="width:100%">Login</button></form></section>`;
+ if(view=='admin'&&user)el.innerHTML=`<section style="max-width:900px">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap"><h2>Admin Dashboard</h2>
+  <button class="btn" onclick="logout()">Logout</button></div>
+  <p>📷 ${photos.length} photos · 🎬 ${films.length} films · ✉ ${msgs.length} messages</p>
+  <h3>Profile / Bio / Links</h3><div id="prof"></div>
+  <textarea id="bio_en" rows="4" placeholder="Biography English">${esc(p.bio_en)}</textarea>
+  <textarea id="bio_ta" rows="4" placeholder="வாழ்க்கை குறிப்பு தமிழ்">${esc(p.bio_ta)}</textarea>
+  <label><input type="checkbox" id="show_phone" style="width:auto" ${p.show_phone?'checked':''}> Show phone publicly</label>
+  <p>Hero photo <input type="file" accept="image/*" onchange="upProfile(this,'hero_url')"></p>
+  <p>About photo <input type="file" accept="image/*" onchange="upProfile(this,'about_url')"></p>
+  <p>Resume PDF <input type="file" accept="application/pdf" onchange="upProfile(this,'resume_url','resume')"></p>
+  <button class="btn" onclick="saveProfile()">Save Profile</button>
+  <h3>Upload Gallery Photos</h3>
+  <select id="cat">${['Headshots','Portrait','Traditional','Casual','Cinematic','Behind the Scenes'].map(c=>`<option>${c}</option>`).join('')}</select>
+  <input type="file" accept="image/*" multiple onchange="upPhotos(this)">
+  <div>${photos.map(ph=>`<span style="display:inline-block;margin:6px;text-align:center"><img src="${ph.url}" width="90" style="border-radius:8px"><br><button onclick="delPhoto('${ph.id}')">Delete</button></span>`).join('')}</div>
+  <h3>Add Film / Video</h3><div id="filmform"></div>
+  <textarea id="f_description_en" placeholder="Description English"></textarea>
+  <textarea id="f_description_ta" placeholder="விளக்கம் தமிழ்"></textarea>
+  <p>Poster <input type="file" accept="image/*" onchange="upFilm(this,'poster_url','posters')"></p>
+  <p>OR upload video <input type="file" accept="video/*" onchange="upFilm(this,'video_url','videos')"></p>
+  <label><input type="checkbox" id="f_featured" style="width:auto"> Featured film</label><br><br>
+  <button class="btn" onclick="addFilm()">Add Film</button>
+  ${films.map(f=>`<p>${esc(f.title_en)} <button onclick="delFilm('${f.id}')">Delete</button></p>`).join('')}
+  <h3>✉ Contact Messages</h3>${msgs.map(m=>`<div class="card"><b>${esc(m.name)}</b> · ${esc(m.email)}<br><b>${esc(m.subject)}</b><p>${esc(m.message)}</p></div>`).join('')||'<p>No messages yet.</p>'}
+  </section>`;
+ if(view=='admin'&&user){
+  $('prof').innerHTML=[['name','Actor Name'],['tagline','Tagline'],['height','Height'],['languages','Languages'],['native_place','Native Place'],['experience','Experience'],['training','Training'],['skills','Skills'],['email','Email'],['phone','Phone'],['instagram','Instagram link (paste)'],['youtube','YouTube channel link (paste)']]
+   .map(([k,l])=>`<input id="p_${k}" placeholder="${l}" value="${esc(p[k])}">`).join('');
+  $('filmform').innerHTML=[['title_en','Title English'],['title_ta','Title Tamil'],['character_name','Character'],['year','Year'],['director','Director'],['type','Type (Short Film etc)'],['youtube_url','YouTube video link (paste)']]
+   .map(([k,l])=>`<input id="f_${k}" placeholder="${l}">`).join('');
+ }
+}
+async function login(e){e.preventDefault();let{error}=await db.auth.signInWithPassword({email:ADMIN_EMAIL,password:$('pw').value});
+ if(error)$('err').textContent='Wrong password';else{await load();show('admin')}}
+async function logout(){await db.auth.signOut();user=null;show('home')}
+async function upload(bucket,file){let path=Date.now()+'-'+file.name.replace(/\s/g,'_');
+ let{error}=await db.storage.from(bucket).upload(path,file);if(error){alert(error.message);return null}
+ return db.storage.from(bucket).getPublicUrl(path).data.publicUrl}
+async function upProfile(input,key,bucket='photos'){let u=await upload(bucket,input.files[0]);if(u){p[key]=u;alert('Uploaded ✓ Now click Save Profile')}}
+let newFilm={};
+async function upFilm(input,key,bucket){let u=await upload(bucket,input.files[0]);if(u){newFilm[key]=u;alert('Uploaded ✓')}}
+async function saveProfile(){['name','tagline','height','languages','native_place','experience','training','skills','email','phone','instagram','youtube']
+ .forEach(k=>p[k]=$('p_'+k).value);p.bio_en=$('bio_en').value;p.bio_ta=$('bio_ta').value;p.show_phone=$('show_phone').checked;
+ let{error}=await db.from('profile').update(p).eq('id',1);alert(error?error.message:'Saved ✓');load()}
+async function upPhotos(input){for(let f of input.files){let u=await upload('photos',f);if(u)await db.from('photos').insert({url:u,category:$('cat').value})}load()}
+async function delPhoto(id){await db.from('photos').delete().eq('id',id);load()}
+async function addFilm(){['title_en','title_ta','character_name','year','director','type','youtube_url'].forEach(k=>newFilm[k]=$('f_'+k).value);
+ newFilm.description_en=$('f_description_en').value;newFilm.description_ta=$('f_description_ta').value;newFilm.featured=$('f_featured').checked;
+ let{error}=await db.from('films').insert(newFilm);alert(error?error.message:'Film added ✓');newFilm={};load()}
+async function delFilm(id){await db.from('films').delete().eq('id',id);load()}
+async function sendMsg(e){e.preventDefault();let{error}=await db.from('contact_messages').insert({name:$('c_name').value,email:$('c_email').value,subject:$('c_subject').value,message:$('c_message').value});
+ alert(error?error.message:'Message sent ✓');if(!error)e.target.reset()}
+load();
+</script></body></html>
